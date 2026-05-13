@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BillScan AI - Digitize Handwritten Bills</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- CSS -->
+    <link rel="stylesheet" href="styles.css">
+
+    <!-- Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Cloudinary Core -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cloudinary-core/2.13.1/cloudinary-core-shrinkwrap.min.js" type="text/javascript"></script>
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo">
+            <span class="icon">🧾</span> BillScan <span class="accent">AI</span>
+        </div>
+        <nav>
+            <button id="btn-new-scan" class="nav-btn hidden">Start New Scan</button>
+        </nav>
+    </header>
+
+    <main class="container">
+        
+        <!-- SCREEN 1: Upload -->
+        <section id="screen-upload" class="screen active">
+            <div class="header-text">
+                <h1>Digitize Your Handwritten Bills</h1>
+                <p>Upload a photo in Gujarati or English, and let AI structure it instantly.</p>
+            </div>
+            
+            <div class="upload-zone" id="drop-zone">
+                <input type="file" id="file-input" accept=".jpg, .jpeg, .png, .webp, .pdf" hidden>
+                <div class="upload-content">
+                    <div class="upload-icon">📁</div>
+                    <p>Drag and drop your bill image here</p>
+                    <span>OR</span>
+                    <button id="btn-browse" class="btn-secondary">Click to Browse</button>
+                </div>
+                <div class="preview-container hidden" id="preview-container">
+                    <img id="image-thumbnail" src="" alt="Thumbnail Preview">
+                    <p id="file-name">filename.jpg</p>
+                    <button id="btn-remove-file" class="btn-icon">✖</button>
+                </div>
+            </div>
+
+            <button id="btn-scan" class="btn-primary" disabled>Scan Bill</button>
+
+            <!-- Loading Overlay -->
+            <div id="loading-overlay" class="hidden">
+                <div class="spinner"></div>
+                <p id="loading-message">Extracting text... Parsing bill...</p>
+            </div>
+        </section>
+
+
+        <!-- SCREEN 2: Review & Edit -->
+        <section id="screen-edit" class="screen hidden">
+            <div class="split-view">
+                <!-- Left Side: Original Image -->
+                <div class="pane left-pane">
+                    <h2>Original Image</h2>
+                    <div class="image-wrapper">
+                        <img id="edit-image-preview" src="" alt="Original Bill">
+                    </div>
+                </div>
+
+                <!-- Right Side: Edit Form -->
+                <div class="pane right-pane">
+                    <div class="form-header">
+                        <h2>Review & Edit Extracted Data</h2>
+                        <button id="btn-regenerate" class="btn-text">⟳ Regenerate</button>
+                    </div>
+                    
+                    <form id="bill-form">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Bill Number</label>
+                                <input type="text" id="field-bill-no">
+                            </div>
+                            <div class="form-group">
+                                <label>Date</label>
+                                <input type="text" id="field-date">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Seller Name</label>
+                            <input type="text" id="field-seller-name">
+                        </div>
+                        <div class="form-group">
+                            <label>Seller Address</label>
+                            <input type="text" id="field-seller-address">
+                        </div>
+
+                        <div class="form-group">
+                            <label>Customer Name</label>
+                            <input type="text" id="field-customer-name">
+                        </div>
+                        <div class="form-group">
+                            <label>Customer Address</label>
+                            <input type="text" id="field-customer-address">
+                        </div>
+
+                        <div class="items-section">
+                            <h3>Items</h3>
+                            <div class="table-responsive">
+                                <table id="items-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Name</th>
+                                            <th width="70">Qty</th>
+                                            <th width="80">Unit</th>
+                                            <th width="100">Unit Price</th>
+                                            <th width="100">Total</th>
+                                            <th width="40"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="items-body">
+                                        <!-- Items will be injected here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                            <button type="button" id="btn-add-row" class="btn-secondary small">+ Add Row</button>
+                        </div>
+
+                        <div class="totals-section">
+                            <div class="form-group inline">
+                                <label>Currency</label>
+                                <select id="field-currency">
+                                    <option value="INR">₹ INR</option>
+                                    <option value="USD">$ USD</option>
+                                    <option value="EUR">€ EUR</option>
+                                    <option value="GBP">£ GBP</option>
+                                </select>
+                            </div>
+                            <div class="form-group inline">
+                                <label>Subtotal</label>
+                                <input type="number" id="field-subtotal" readonly>
+                            </div>
+                            <div class="form-group inline">
+                                <label>Tax (%)</label>
+                                <input type="number" id="field-tax" value="0">
+                            </div>
+                            <div class="form-group inline">
+                                <label>Discount</label>
+                                <input type="number" id="field-discount" value="0">
+                            </div>
+                            <div class="form-group inline grand-total-row">
+                                <label>Grand Total</label>
+                                <input type="number" id="field-grand-total" readonly>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Notes</label>
+                            <textarea id="field-notes" rows="2"></textarea>
+                        </div>
+
+                        <button type="button" id="btn-generate-bill" class="btn-primary full-width">Generate Bill</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- SCREEN 3: Bill Preview -->
+        <section id="screen-preview" class="screen hidden">
+            <div class="preview-controls">
+                <h2>Digital Bill Preview</h2>
+                <div class="template-selector">
+                    <label>Style:</label>
+                    <select id="template-select">
+                        <option value="modern">Modern</option>
+                        <option value="classic">Classic</option>
+                        <option value="gst">GST Invoice</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- The Bill Card that will be rendered to PDF -->
+            <div class="bill-card modern" id="bill-render-area">
+                <div class="bill-header">
+                    <div class="seller-info">
+                        <h1 id="render-seller-name">Seller Name</h1>
+                        <p id="render-seller-address">Seller Address</p>
+                    </div>
+                    <div class="bill-meta">
+                        <h2>INVOICE</h2>
+                        <p><strong>Bill No:</strong> <span id="render-bill-no">-</span></p>
+                        <p><strong>Date:</strong> <span id="render-date">-</span></p>
+                    </div>
+                </div>
+
+                <div class="bill-customer">
+                    <h3>Billed To:</h3>
+                    <p id="render-customer-name"><strong>Customer Name</strong></p>
+                    <p id="render-customer-address">Customer Address</p>
+                </div>
+
+                <table class="bill-items-table">
+                    <thead>
+                        <tr>
+                            <th>Description</th>
+                            <th>Qty</th>
+                            <th>Unit</th>
+                            <th>Unit Price</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="render-items-body">
+                        <!-- Dynamic rows -->
+                    </tbody>
+                </table>
+
+                <div class="bill-summary">
+                    <div class="summary-row">
+                        <span>Subtotal:</span>
+                        <span id="render-subtotal">0.00</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Tax (<span id="render-tax-pct">0</span>%):</span>
+                        <span id="render-tax-val">0.00</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Discount:</span>
+                        <span id="render-discount">0.00</span>
+                    </div>
+                    <div class="summary-row grand-total">
+                        <span>Grand Total:</span>
+                        <span id="render-grand-total">0.00</span>
+                    </div>
+                </div>
+
+                <div class="bill-footer">
+                    <p><strong>Notes:</strong> <span id="render-notes">-</span></p>
+                </div>
+            </div>
+
+            <div class="action-buttons mt-4">
+                <button id="btn-back-to-edit" class="btn-secondary">Edit Again</button>
+                <button id="btn-continue-save" class="btn-primary">Continue to Save</button>
+            </div>
+        </section>
+
+
+        <!-- SCREEN 4: Save & Download -->
+        <section id="screen-save" class="screen hidden">
+            <div class="save-container">
+                <h2>Save & Download</h2>
+                <p>Your bill is ready! Choose how you want to save it.</p>
+                
+                <div class="save-actions">
+                    <button id="btn-download-pdf" class="btn-primary large">
+                        <span class="icon">📄</span> Download as PDF
+                    </button>
+                    
+                    <button id="btn-save-cloudinary" class="btn-secondary large">
+                        <span class="icon">☁️</span> Save to Cloudinary
+                    </button>
+                </div>
+
+                <div id="cloudinary-success" class="hidden success-box">
+                    <p>✅ Successfully uploaded to Cloudinary!</p>
+                    <div class="url-box">
+                        <input type="text" id="cloudinary-url" readonly>
+                        <button id="btn-copy-url">Copy</button>
+                    </div>
+                </div>
+                
+                <div id="cloudinary-credentials-prompt" class="hidden">
+                    <h3>Cloudinary Configuration Missing</h3>
+                    <p>Please enter your Cloudinary configuration to enable uploads.</p>
+                    <input type="text" id="input-cloud-name" placeholder="Cloud Name (e.g. dclc4tor2)">
+                    <input type="text" id="input-upload-preset" placeholder="Upload Preset (unsigned)">
+                    <button id="btn-confirm-cloudinary" class="btn-primary small">Confirm & Upload</button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
